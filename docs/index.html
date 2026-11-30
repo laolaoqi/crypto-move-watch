@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>crypto-move-watch — live crypto anomaly feed</title>
+<style>
+:root{--bg:#0d1117;--fg:#e6edf3;--mut:#8b949e;--acc:#3fb950;--warn:#d29922}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 20px 80px}
+h1{font-size:26px;margin:0 0 8px;letter-spacing:-.4px}
+.sub{color:var(--mut);margin:0 0 28px}
+.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:18px 20px;margin:0 0 16px}
+.k{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.big{font-size:20px;font-weight:600}
+.fire{color:var(--acc)}.quiet{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:7px 0;border-bottom:1px solid #21262d}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.dn{color:#f85149}.up{color:var(--acc)}
+code{background:#21262d;padding:2px 6px;border-radius:5px;font-size:13px}
+a{color:#58a6ff}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row a{flex:1;min-width:200px;display:block;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:14px 16px;text-decoration:none;color:var(--fg)}
+.row a:hover{border-color:#58a6ff}
+.row b{display:block;margin-bottom:2px}
+.row span{color:var(--mut);font-size:13px}
+.foot{color:var(--mut);font-size:13px;margin-top:28px;border-top:1px solid #21262d;padding-top:16px}
+</style></head>
+<body><div class="wrap">
+<h1>crypto-move-watch</h1>
+<p class="sub">Live crypto anomaly feed · BTC ETH SOL BNB XRP ADA DOGE TRUMP WLD ASTER · refreshed every 15 min by GitHub Actions · zero dependencies</p>
+
+<div class="card">
+  <div class="k">Current state</div>
+  <div id="state" class="big quiet">loading…</div>
+  <div id="ts" style="color:var(--mut);font-size:13px"></div>
+</div>
+
+<div class="card">
+  <div class="k" style="margin-bottom:8px">Active signals</div>
+  <table id="sig"><tr><td colspan="2" style="color:var(--mut)">—</td></tr></table>
+</div>
+
+<div class="row">
+  <a href="https://raw.githubusercontent.com/laolaoqi/crypto-move-watch/main/docs/status.json">
+    <b>Raw JSON feed →</b><span>Free, no key. Poll it yourself.</span></a>
+  <a href="https://github.com/laolaoqi/crypto-move-watch">
+    <b>Source (MIT) →</b><span>Run it yourself in 1 line, no install.</span></a>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <div class="k" style="margin-bottom:8px">Paid API — real-time, finer thresholds</div>
+  <table>
+    <tr><td><code>GET /api/v1/move/latest</code></td><td>$0.001 USDC</td></tr>
+    <tr><td><code>GET /api/v1/move/scan?symbol=BTC</code></td><td>$0.001 USDC</td></tr>
+  </table>
+  <p style="color:var(--mut);font-size:13px;margin:12px 0 0">
+    Settled on Base (eip155:8453) via x402 — your agent pays the 402 challenge and gets JSON back.
+    No signup, no API key. Endpoint is machine-only; the free feed above is the public preview.</p>
+</div>
+
+<div class="foot">
+  MIT licensed · no tracking · tips: <code>0x4E714E4B3875222E4e7A4D56c57FB12e53d4DF06</code>
+</div>
+</div>
+<script>
+const LBL={BTC:'BTC',ETH:'ETH',SOL:'SOL',BNB:'BNB',XRP:'XRP',ADA:'ADA',DOGE:'DOGE',TRUMP:'TRUMP',WLD:'WLD',ASTER:'ASTER'};
+function mag(b){const m=b.match(/(\d+(?:\.\d+)?)$/);return m?parseFloat(m[1]):0}
+function parse(b){
+  const m=b.match(/^(\d+[hd])(up|dn)([\d.]+)$/); if(!m) return null;
+  return {tf:m[1],dir:m[2]==='up'?'up':'dn',mag:parseFloat(m[3])};
+}
+async function load(){
+  try{
+    const r=await fetch('status.json?t='+Date.now());
+    const d=await r.json();
+    const el=document.getElementById('state');
+    const buckets=(d.state&&d.state.buckets)||{};
+    const keys=Object.keys(buckets);
+    if(d.fire&&keys.length){
+      el.className='big fire'; el.textContent='ALERT — '+keys.length+' symbol'+(keys.length>1?'s':'')+' moving';
+    }else{ el.className='big quiet'; el.textContent='Quiet — nothing beyond threshold'; }
+    document.getElementById('ts').textContent='snapshot '+d.generated_at+' UTC';
+    const rows=keys.map(k=>{const p=parse(buckets[k].b);return p?{sym:k,...p}:null}).filter(Boolean)
+      .sort((a,b)=>b.mag-a.mag);
+    const tb=document.getElementById('sig');
+    if(!rows.length){tb.innerHTML='<tr><td colspan="2" style="color:var(--mut)">No symbols beyond threshold right now.</td></tr>';return}
+    tb.innerHTML=rows.map(x=>'<tr><td>'+x.sym+'</td><td class="'+x.dir+'">'+
+      (x.dir==='up'?'▲ +':'▼ −')+x.mag.toFixed(1)+'% / '+x.tf+'</td></tr>').join('');
+  }catch(e){
+    document.getElementById('state').textContent='feed unavailable';
+    document.getElementById('ts').textContent=String(e);
+  }
+}
+load(); setInterval(load, 60000);
+</script>
+</body></html>
